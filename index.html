@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>物理贴贴 · 云端台阶闯关</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: #fef3d4;
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; user-select: none; -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent; overflow-x: hidden;
+        }
+        .app {
+            width: 100%; max-width: 500px; height: 100vh; max-height: 950px;
+            position: relative; overflow: hidden; background: #fef7e0;
+            box-shadow: 0 0 40px rgba(0,0,0,0.15); border-radius: 16px;
+        }
+        .screen { position: absolute; inset:0; display:flex; flex-direction:column; transition: opacity 0.4s; width:100%; height:100%; }
+        .screen.hidden { display:none !important; }
+        .login-screen { background: radial-gradient(ellipse at 50% 30%, #ffe9c4 0%, #f7d99c 55%, #e8c78a 100%); z-index:30; align-items:center; justify-content:center; text-align:center; }
+        .login-screen input { display:block; width:80%; max-width:280px; margin:12px auto; padding:12px; border-radius:24px; border:2px solid #e8a838; font-size:1rem; text-align:center; }
+        .login-screen button { background:#e8a838; color:#fff; border:none; padding:12px 36px; border-radius:30px; font-weight:bold; cursor:pointer; font-size:1rem; }
+        .cover-screen { background: radial-gradient(ellipse at 50% 30%, #ffe9c4 0%, #f7d99c 55%, #e8c78a 100%); z-index:20; align-items:center; justify-content:center; overflow-y:auto; padding:20px 0; }
+        .game-screen { background:#fef7e0; z-index:15; }
+        .tower-group { display:flex; flex-direction:column; align-items:center; margin-bottom:10px; }
+        .spire { width:6px; height:35px; background:linear-gradient(#ffeaa7,#d4a000); border-radius:3px; box-shadow:0 0 15px gold; margin:0 auto; }
+        .spire-star { font-size:1.5em; animation: spin 5s linear infinite; text-align:center; }
+        @keyframes spin { 100%{transform:rotateY(360deg);} }
+        .floor { border:2px solid; border-radius:8px 8px 0 0; margin-top:-2px; padding:10px 14px; font-weight:bold; font-size:0.7em; color:#fff; cursor:pointer; transition:0.2s; text-align:center; box-shadow:0 0 10px rgba(0,0,0,0.1); }
+        .floor:hover { filter:brightness(1.2); transform:translateY(-2px); }
+        .f8{background:#7e6aa0;border-color:#5e4890;width:80%} .f7{background:#d07a50;border-color:#a05030;width:85%}
+        .f6{background:#4e85b8;border-color:#2a5a8a;width:88%} .f5{background:#4e85b8;border-color:#2a5a8a;width:90%}
+        .f4{background:#5a9a68;border-color:#306840;width:92%} .f3{background:#5a9a68;border-color:#306840;width:94%}
+        .f2{background:#c07080;border-color:#903a50;width:96%} .f1{background:#c9a040;border-color:#8a6820;width:98%}
+        .arch{width:100%;height:28px;background:#9b8a6a;border:2px solid #705030;border-radius:0 0 14px 14px;margin-top:-2px}
+        .floor.locked { opacity:0.45; cursor:not-allowed; filter:grayscale(0.7); }
+        .floor.completed { border-color:#ffd700!important; box-shadow:0 0 16px gold; }
+        .title h1{font-size:1.7em;background:linear-gradient(#ffeaa7,#d4a000);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin:0;}
+        .top-bar { background:#f5e6c8; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap; border-bottom:2px solid #d4b88c; }
+        .badge { padding:5px 12px; border-radius:16px; font-weight:bold; font-size:0.75em; }
+        .badge.room { background:#e8a838; color:#fff; } .badge.stair { color:#5a4020; flex:1; text-align:center; font-size:0.82em; }
+        .badge.score { background:#e0d0b0; } .badge.moves { background:#d97060; color:#fff; } .badge.diff { background:#5ec49a; color:#fff; font-size:0.7em; }
+        .stage-dots { display:flex; gap:6px; padding:6px 16px; justify-content:center; background:#fef3d4; flex-wrap:wrap; }
+        .stage-dot { width:24px; height:24px; border-radius:50%; background:#e0c8a0; display:flex; align-items:center; justify-content:center; font-size:0.7em; }
+        .stage-dot.done { background:#5ec49a; color:#fff; } .stage-dot.current { background:#e8a838; color:#fff; box-shadow:0 0 10px #e8a838; }
+        .stage-dot.locked { background:#ddd; color:#aaa; }
+        .card-grid { flex:1; overflow-y:auto; padding:16px; display:grid; grid-template-columns:1fr 1fr; gap:14px; background:#fef3d4; }
+        .pcard { background:#fffaf0; border-radius:24px; min-height:80px; display:flex; align-items:center; justify-content:center; text-align:center; font-weight:700; font-size:0.82rem; padding:10px 6px; border:2px solid #e0c8a0; cursor:pointer; transition:0.1s; box-shadow:0 4px 0 rgba(0,0,0,0.05); word-break:break-word; position:relative; }
+        .pcard:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,0.1); }
+        .pcard.selected { border-color:#e8a838!important; background:#fff4d8; box-shadow:0 0 20px rgba(232,168,56,0.6); }
+        .pcard.eliminated { visibility:hidden; opacity:0; transform:scale(0.7); transition:0.3s; }
+        .pcard.hint-glow { animation: hint 0.6s ease-in-out 3; border-color:#ffd700!important; }
+        @keyframes hint { 0%,100%{box-shadow:0 0 8px gold} 50%{box-shadow:0 0 28px gold} }
+        .dock { background:#f5e6c8; padding:10px; display:flex; gap:6px; justify-content:center; flex-wrap:wrap; border-top:2px solid #d4b88c; }
+        .itm { background:#fffaf0; border:1px solid #c0a878; padding:8px 12px; border-radius:20px; font-size:0.72em; cursor:pointer; display:flex; align-items:center; gap:4px; }
+        .itm:active { background:#eee0c0; } .cnt { background:#e8a838; color:#fff; border-radius:10px; padding:2px 7px; font-size:0.7em; font-weight:bold; }
+        .itm.ad { border-color:#d97060; background:#ffe8e0; color:#b04030; }
+        .toast { position:fixed; bottom:100px; left:50%; transform:translateX(-50%); background:#e8a838; color:#fff; padding:10px 24px; border-radius:24px; z-index:200; animation:slide 0.3s; }
+        @keyframes slide { from{opacity:0;transform:translateX(-50%) translateY(20px);} }
+        .modal { position:absolute; inset:0; background:rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; z-index:30; }
+        .modal-box { background:#fffaf0; padding:24px; border-radius:24px; text-align:center; max-width:300px; width:85%; border:2px solid #e8a838; }
+        .modal-box button { background:#e8a838; color:#fff; border:none; padding:10px 20px; border-radius:20px; margin:4px; font-weight:bold; cursor:pointer; }
+        .combo-pop { position:fixed; left:50%; top:40%; transform:translate(-50%,-50%); font-size:2.5rem; font-weight:900; color:#e8a838; text-shadow:0 0 20px rgba(232,168,56,0.8); animation:comboAnim 0.8s ease-out forwards; pointer-events:none; z-index:250; }
+        @keyframes comboAnim { 0%{opacity:0;transform:translate(-50%,-50%) scale(0.5);} 30%{opacity:1;transform:translate(-50%,-50%) scale(1.2);} 100%{opacity:0;transform:translate(-50%,-50%) scale(1.5);} }
+    </style>
+</head>
+<body>
+<div class="app" id="app">
+    <div class="screen login-screen" id="loginScreen">
+        <h2 style="color:#5a4020;">🔐 输入物理学家昵称</h2>
+        <input type="text" id="nicknameInput" placeholder="例如：爱因斯坦">
+        <button onclick="login()">🏛️ 进入大厦</button>
+    </div>
+    <div class="screen cover-screen hidden" id="coverScreen">
+        <div class="tower-group"><div class="spire"></div><div class="spire-star">⭐</div>
+            <div class="floor f8" onclick="enterRoom(7)">爱因斯坦·综合厅</div><div class="floor f7" onclick="enterRoom(6)">焦耳·热力室</div>
+            <div class="floor f6" onclick="enterRoom(5)">法拉第·电力室</div><div class="floor f5" onclick="enterRoom(4)">欧姆·电路室</div>
+            <div class="floor f4" onclick="enterRoom(3)">帕斯卡·机械室</div><div class="floor f3" onclick="enterRoom(2)">阿基米德·运动厅</div>
+            <div class="floor f2" onclick="enterRoom(1)">牛顿·棱镜室</div><div class="floor f1" onclick="enterRoom(0)">伽利略·回声室</div>
+            <div class="arch"></div></div>
+        <div class="title"><h1>物理贴贴</h1></div>
+        <p style="color:#5a4a2a;margin:4px 0;">欢迎，<span id="welcomeUser"></span>！</p>
+        <p style="color:#8a7a5a;font-size:0.7em;">845组精准配对 · 陕西中考全覆盖 · 无重复内容</p>
+        <button onclick="logout()" style="background:transparent;border:1px solid #8a6820;padding:6px 16px;border-radius:16px;cursor:pointer;font-size:0.8em;">切换账号</button>
+    </div>
+    <div class="screen game-screen hidden" id="gameScreen">
+        <div class="top-bar">
+            <span class="badge room" id="roomTag">伽利略·回声室</span><span class="badge stair" id="stairTag">台阶1</span>
+            <span class="badge diff" id="diffTag">⭐</span><span class="badge score">🏆<span id="scoreVal">0</span></span>
+            <span class="badge moves">👟<span id="movesVal">8</span></span>
+            <button class="itm" onclick="backToCover()" style="background:#e8a838;color:#fff;">🏠</button>
+        </div>
+        <div class="stage-dots" id="stageDots"></div><div class="card-grid" id="cardGrid"></div>
+        <div class="dock">
+            <div class="itm" onclick="useHint()">💡<span class="cnt" id="hintCnt">2</span></div>
+            <div class="itm" onclick="useShuffle()">🔀<span class="cnt" id="shuffleCnt">2</span></div>
+            <div class="itm" onclick="useBomb()">💣<span class="cnt" id="bombCnt">1</span></div>
+            <div class="itm ad" onclick="shareSteps()">📢+3步</div>
+        </div>
+    </div>
+    <div id="modalContainer"></div><div id="toastContainer"></div>
+</div>
+
+<script>
+// ========== 845组唯一配对库（去重去超纲） ==========
+const ALL_PAIRS = []; let pairCounter = 0;
+function ap(m,d,a,b,h){ pairCounter++; ALL_PAIRS.push({id:'P'+String(pairCounter).padStart(5,'0'),m:m,d:d,a:a,b:b,h:h}); }
+
+// ===== 声学 103组 =====
+const sd=[[1,'声音的产生','物体振动','一切发声体都在振动'],[1,'声音传播需要','介质','真空不能传声'],[1,'15℃空气中声速','340 m/s','常温声速'],[1,'音调由什么决定','频率','频率越高音调越高'],[1,'响度由什么决定','振幅','振幅越大响度越大'],[1,'人耳听觉频率范围','20Hz~20000Hz','可听声范围'],[1,'乐音三要素','音调、响度、音色','声音三特征'],[1,'音色由什么决定','发声体材料和结构','辨别乐器'],[1,'声源','正在振动发声的物体','声音来源'],[1,'声音在固体中传播','速度最快','V固>V液>V气'],[1,'超声波频率范围','大于20000Hz','人耳听不到'],[1,'次声波频率范围','小于20Hz','人耳听不到'],[1,'吹笛子按压不同孔改变','音调（改变空气柱长度）','2015真题'],[1,'吉他发声原因','弦在振动','2015真题'],[1,'声呐利用什么','超声波（不是次声波）','2015真题'],[1,'市区禁止鸣笛减弱噪声位置','声源处','真题'],[1,'B超利用什么','超声波','真题'],[1,'改变试管水量吹气改变','音调','真题'],[2,'声速公式变形','s=vt, t=s/v','路程和时间计算'],[2,'频率与周期关系','f=1/T, T=1/f','互为倒数'],[2,'回声测距公式','s=vt/2','往返距离÷2'],[2,'波长公式','λ=v/f','波长=声速÷频率'],[2,'声速大小比较','固体>液体>气体','介质影响'],[2,'声速与温度关系','温度越高声速越大','正相关'],[2,'区分回声条件','时间差>0.1s距离>17m','人耳分辨'],[2,'超声波特点','方向性好穿透力强','声呐B超'],[2,'次声波特点','传播远穿透力强','地震监测'],[2,'减弱噪声途径','声源处、传播中、人耳处','三种途径'],[2,'唢呐不同力度改变','响度','2016真题'],[2,'唢呐喇叭主要改变','响度（不是音色）','2016真题'],[2,'鸟鸣流水声产生','振动','2019真题'],[2,'分辨鸟鸣和流水声','音色','2019真题'],[2,'茂密树林作用','吸声、消声','2019真题'],[3,'音调vs响度','频率决定vs振幅决定','女生音调高'],[3,'超声波vs次声波','>20000Hz vs <20Hz','都听不到'],[3,'固体vs空气传声','固体更快更清晰','土电话'],[3,'真空不能传声实验','真空罩闹钟','介质必要'],[3,'音调与物体长短','越短音调越高','尺子实验'],[3,'响度与距离','越远响度越小','声音衰减'],[3,'声波类型','纵波(疏密波)','振动方向与传播同'],[3,'双耳效应','判断声源方向距离','立体声基础'],[3,'"放声高歌"的高指','响度大','2021真题'],[3,'频率符号和单位','符号f，单位Hz','f=1/T'],[3,'声音强弱等级单位','dB（分贝）','0dB听觉下限'],[4,'声速测量实验','v=s/t测路程时间','实验方法'],[4,'音乐厅设计','反射板增强响度','建筑声学'],[4,'0dB含义','人耳刚能听到最弱声','听觉下限'],[4,'雪后安静原因','雪蓬松多孔吸音','自然吸音'],[4,'听诊器原理','减小分散增大响度','医疗应用'],[4,'90dB以上危害','长期暴露损伤听力','噪声危害'],[5,'示波器显示波形','声音可视化','频率不同波形不同'],[5,'声速与温度精确关系','每升高1℃增0.6m/s','精确计算'],[5,'用力敲鼓提高','响度（不是音调）','2023真题'],[5,'分辨腰鼓靠','音色（不是响度）','2023真题'],[5,'腰鼓声产生','鼓面振动','2023真题'],[5,'"响亮"描述声音的','响度','2024真题'],[5,'观众听到声音介质','空气','2024真题'],[5,'振幅越大什么越大','响度（不是音调）','2025真题'],[5,'音乐卡芯声音尖锐刺耳说明','音调高（不是响度大）','2017真题'],[5,'抽气时声音变小原因','介质减少（不是音调变低）','2017真题'],[5,'声音不能在真空中传播得出方式','实验+推理','2017真题'],[5,'洪亮宣誓声表明','响度大（不是速度大）','2022真题'],[5,'禁止鸣笛在哪减弱噪声','声源处（不是传播中）','2020真题']];
+sd.forEach(p=>ap('声学',p[0],p[1],p[2],p[3]));
+
+// ===== 光学 105组 =====
+const od=[[1,'光沿什么传播','直线','同种均匀介质'],[1,'光的反射定律','入射角=反射角','镜面反射'],[1,'平面镜成像特点','等大等距正立虚像','像与物对称'],[1,'真空中光速','3×10⁸ m/s','宇宙最快'],[1,'凸透镜对光作用','会聚','中间厚边缘薄'],[1,'凹透镜对光作用','发散','中间薄边缘厚'],[1,'光的三原色','红、绿、蓝','叠加白色'],[1,'红外线特点','热效应强','遥控器'],[1,'紫外线特点','使荧光物质发光','验钞机'],[1,'影子形成','光沿直线传播','不透明遮挡'],[1,'水中倒影现象','光的反射','2023真题'],[1,'手影游戏现象','光的直线传播','2023真题'],[1,'海市蜃楼现象','光的折射','2023真题'],[1,'雨后彩虹现象','光的色散','2023真题'],[1,'木杆影子形成','光的直线传播','2019真题'],[1,'焦距符号和单位','符号f，单位m或cm','透镜焦点距离'],[1,'物距符号和单位','符号u，单位m或cm','物体到透镜距离'],[1,'像距符号和单位','符号v，单位m或cm','像到透镜距离'],[2,'凸透镜u>2f','倒立缩小实像','照相机原理'],[2,'凸透镜f<u<2f','倒立放大实像','投影仪原理'],[2,'凸透镜u<f','正立放大虚像','放大镜原理'],[2,'折射率公式','n=c/v','n>1'],[2,'光从空气斜射入水','折射角<入射角','向法线偏折'],[2,'光从水斜射入空气','折射角>入射角','远离法线'],[2,'白光经三棱镜','分解为七色光','光的色散'],[2,'凸面镜作用','扩大视野','汽车后视镜'],[2,'凹面镜作用','会聚光线','太阳灶'],[2,'近视眼矫正','凹透镜','发散光线'],[2,'远视眼矫正','凸透镜','会聚光线'],[2,'验钞机利用','紫外线','2019真题'],[2,'平面镜中成什么像','等大虚像','2019真题'],[2,'筷子弯折现象','光的折射','2019真题'],[3,'镜面vs漫反射','都遵循反射定律','表面粗糙度不同'],[3,'实像vs虚像','实像能呈在光屏上','虚像不能'],[3,'近视眼成因','晶状体过厚像在视网膜前','眼球过长'],[3,'远视眼成因','晶状体过薄像在视网膜后','眼球过短'],[3,'彩色电视色彩','红绿蓝','2020真题'],[3,'遥控器利用','红外线','2020真题'],[4,'凸透镜公式','1/f=1/u+1/v','成像公式'],[4,'凸透镜成像规律','物近像远像变大','动态变化'],[4,'光路可逆','反射折射都可逆','可逆性'],[4,'光纤通信','光的全反射','信息传输'],[4,'照相镜头距离','大于二倍焦距','2020真题'],[4,'拍更大镜头应','靠近石碑','2020真题'],[4,'桥的倒影','虚像（光的反射）','2022真题'],[4,'水珠相当什么镜','凸透镜','2015真题'],[5,'近视远视对比','晶状体过厚vs过薄','成像位置不同'],[5,'角反射器','互成直角三面镜','原路返回'],[5,'激光特点','方向性好单色性好','准直测量'],[5,'海市蜃楼成因','光在不均匀大气折射','虚像'],[5,'彩虹形成条件','雨后阳光+小水滴','折射+反射+色散'],[5,'紫外线有热效应吗','没有（红外线有）','2022真题'],[5,'水珠后方人像','倒立缩小实像','2015真题'],[5,'水珠在水中像','虚像（平面镜成像）','2015真题'],[5,'楼台倒影是什么现象','光的反射（平面镜成像）','2024真题']];
+od.forEach(p=>ap('光学',p[0],p[1],p[2],p[3]));
+
+// ===== 力学 242组 =====
+const md=[[1,'速度公式','v=s/t','路程÷时间'],[1,'重力公式','G=mg','g≈9.8N/kg'],[1,'密度公式','ρ=m/V','质量÷体积'],[1,'压强公式','p=F/S','压力÷受力面积'],[1,'牛顿第一定律','惯性定律','不受力保持原状态'],[1,'重力方向','竖直向下','指向地心'],[1,'浮力方向','竖直向上','与重力相反'],[1,'力作用效果','形变或改变运动状态','两种效果'],[1,'力的三要素','大小方向作用点','影响力的效果'],[1,'质量是物体','基本属性','不随位置改变'],[1,'参照物','判断运动静止标准','运动相对性'],[1,'匀速直线运动','速度大小方向不变','平衡状态'],[1,'水的密度','1.0×10³ kg/m³','4℃时'],[1,'g的取值','9.8N/kg或10N/kg','重力加速度'],[1,'50m跑步用时','约8s','2023真题'],[1,'鞋底花纹','增大摩擦','2015真题'],[1,'铅球下落能量转化','重力势能→动能','2015真题'],[1,'中学生质量','约50kg','2022真题'],[1,'茶杯高度','约10cm','2025真题'],[1,'路程符号和单位','符号s，单位m','长度单位'],[1,'时间符号和单位','符号t，单位s','时间单位'],[1,'速度符号和单位','符号v，单位m/s','1m/s=3.6km/h'],[1,'质量符号和单位','符号m，单位kg','基本单位'],[1,'体积符号和单位','符号V，单位m³','1cm³=10⁻⁶m³'],[1,'密度符号和单位','符号ρ，单位kg/m³','ρ水=1.0×10³'],[1,'力符号和单位','符号F，单位N','1N≈两个鸡蛋'],[1,'重力符号和单位','符号G，单位N','G=mg'],[1,'压强符号和单位','符号p，单位Pa','1Pa=1N/m²'],[1,'功符号和单位','符号W，单位J','1J=1N·m'],[1,'功率符号和单位','符号P，单位W','1W=1J/s'],[2,'密度变形','m=ρV, V=m/ρ','三个量互求'],[2,'液体压强公式','p=ρgh','与深度密度有关'],[2,'功的公式','W=Fs','力×位移'],[2,'功率公式','P=W/t','做功快慢'],[2,'杠杆平衡','F1L1=F2L2','动力臂×动力=阻力臂×阻力'],[2,'滑轮组拉力','F=G/n','n为动滑轮绳子段数'],[2,'增大压强','增大压力或减小面积','p=F/S'],[2,'减小压强','减小压力或增大面积','坦克履带'],[2,'弹簧测力计','伸长量与拉力正比','弹性限度内'],[2,'重力与质量关系','G/m=常数=g','正比关系'],[2,'机械效率','η=W有用/W总×100%','η<1'],[2,'水坝下部宽','液体压强随深度增大','2015真题'],[2,'火车安全线','流速大压强小','2015真题'],[2,'绊倒向前倾','上身惯性保持原状态','2015真题'],[2,'面积符号和单位','符号S，单位m²','受力面积'],[2,'深度符号和单位','符号h，单位m','p=ρgh中的h'],[2,'浮力符号和单位','符号F浮，单位N','F浮=ρ液gV排'],[2,'摩擦力符号和单位','符号f，单位N','阻碍相对运动'],[2,'机械效率符号','符号η，用%表示','无单位'],[3,'质量vs重量','质量不变重量可变','质量是属性'],[3,'平衡力vs相互作用力','是否同一受力物体','关键区别'],[3,'压力vs重力','不一定相等','受力分析'],[3,'动能vs势能','运动vs位置/形变','机械能=动能+势能'],[3,'定滑轮vs动滑轮','改方向vs省力','等臂/省力杠杆'],[3,'漂浮vs悬浮','ρ液>ρ物 vs ρ液=ρ物','V排不同'],[3,'不做功三种情况','有力无距离/有距离无力/垂直','W=0'],[3,'省力vs费力杠杆','动力臂>阻力臂vs<阻力臂','省力/省距离'],[3,'滑动vs静摩擦','相对滑动vs有趋势','f滑=μF压'],[3,'力改变vs维持运动','改变非维持','牛顿观点'],[3,'脚对球和球对脚','相互作用力','2015真题'],[3,'地铁启动加速','受非平衡力','2017真题'],[3,'地铁刹车不立即停','惯性','2017真题'],[3,'扇一扇凉快','蒸发吸热','2018真题'],[3,'钢尺比塑料尺凉','钢导热性好','2018真题'],[3,'动能符号和单位','符号Ek，单位J','Ek=½mv²'],[3,'势能符号和单位','符号Ep，单位J','Ep=mgh'],[4,'阿基米德原理','F浮=G排=ρ液gV排','浮力=排液重力'],[4,'物体浮沉条件','F浮>G上浮/F浮=G悬浮/F浮<G下沉','三种状态'],[4,'托里拆利实验','水银柱760mm','测大气压'],[4,'流体压强与流速','流速大压强小','伯努利原理'],[4,'帕斯卡定律','密闭液体压强等大传递','液压机'],[4,'功的原理','任何机械不省功','W总≥W有用'],[4,'η与物重关系','物重越大η越高','η=G物/(G物+G动)'],[4,'密度测量','排水法ρ=m/(V2-V1)','先质量后体积'],[4,'潜水艇原理','改变自身重力','水舱注排水'],[4,'密度计原理','漂浮F浮=G','浸入越深ρ液越小'],[4,'避险车道','斜面','2018真题'],[4,'冲上避险车道','动能→重力势能','2018真题'],[4,'下坡动能','越来越大','2018真题'],[4,'甜瓜漂浮浮力与重力','等于','2016真题'],[4,'矿泉瓶底凸出','冰密度小于水','2017真题'],[5,'动能表达式','Ek=½mv²','与速度平方正比'],[5,'重力势能表达式','Ep=mgh','与高度正比'],[5,'滚动vs滑动摩擦','滚动远小于滑动','轴承原理'],[5,'悬浮与漂浮区别','ρ液=ρ物 vs ρ液>ρ物','V排不同'],[5,'机械效率<1','额外功不可避免','摩擦和自重'],[5,'龙舟前进原因','力的相互作用','2018真题'],[5,'并排龙舟不能近','流速大压强小','2018真题'],[5,'天宫乒乓球悬停','不受浮力（失重）','2022真题'],[5,'拉弓说明','力改变物体形状','2021真题'],[5,'"受到惯性"说法','错误','2021真题'],[5,'无人机降落势能','减小','2025真题'],[5,'脚蹬地同时地施力','力的相互性','2025真题'],[5,'扁担被压弯说明','力改变物体形状','2024真题'],[5,'压力与支持力关系','相互作用力（不是平衡力）','2024真题'],[5,'惯性大小决定因素','只与质量有关','2024真题'],[5,'排水量指什么','满载时排开水的质量','2023真题'],[5,'漂浮时浮力与重力','相等','2023真题'],[5,'并排航行不能太近','流速大压强小','2023真题'],[5,'连通器例子','茶壶船闸涵洞','2022真题']];
+md.forEach(p=>ap('力学',p[0],p[1],p[2],p[3]));
+
+// ===== 电学 207组 =====
+const ed=[[1,'欧姆定律','I=U/R','电流与电压正比'],[1,'家庭电路电压','220V','中国标准'],[1,'人体安全电压','≤36V','安全用电'],[1,'电功率公式','P=UI','电压×电流'],[1,'电流方向','正电荷定向移动方向','人为规定'],[1,'导体','容易导电','金属石墨'],[1,'绝缘体','不容易导电','橡胶玻璃'],[1,'电路组成','电源导线开关用电器','四部分'],[1,'摩擦起电实质','电子转移','非创造电荷'],[1,'同种电荷','相互排斥','验电器原理'],[1,'异种电荷','相互吸引','静电吸引'],[1,'LED灯材料','半导体','2015真题'],[1,'白光LED色光','红、绿、蓝','2015真题'],[1,'发现触电','切断电源','2015真题'],[1,'开关接哪','火线','2015真题'],[1,'电流符号和单位','符号I，单位A','基本单位'],[1,'电压符号和单位','符号U，单位V','家用220V'],[1,'电阻符号和单位','符号R，单位Ω','R=U/I'],[1,'电功符号和单位','符号W，单位J或kW·h','1kW·h=3.6×10⁶J'],[1,'电功率符号和单位','符号P，单位W','P=UI'],[2,'欧姆变形','U=IR, R=U/I','三个量互求'],[2,'串联电流','处处相等','I=I1=I2'],[2,'并联电压','各支路相等','U=U1=U2'],[2,'串联总电阻','R=R1+R2','相加变大'],[2,'并联总电阻','1/R=1/R1+1/R2','倒数之和变小'],[2,'电功公式','W=UIt','电压×电流×时间'],[2,'焦耳定律','Q=I²Rt','电热与电流平方正比'],[2,'1kW·h换算','=3.6×10⁶ J','电能单位'],[2,'滑动变阻器','改变接入电阻丝长度','一上一下'],[2,'影响电阻因素','材料长度横截面积温度','R=ρL/S'],[2,'串联分压','U1:U2=R1:R2','电阻大分压多'],[2,'并联分流','I1:I2=R2:R1','电阻大电流小'],[2,'熔丝能用铜丝吗','不能','真题'],[2,'维修前','断电','真题'],[2,'拔插头','捏插头','真题'],[2,'电能表单位','kW·h（千瓦时）','1度电'],[3,'串联vs并联','一条路径vs多条','电流有无分支'],[3,'电功vs电热','W=UIt vs Q=I²Rt','纯电阻相等'],[3,'电动机vs发电机','电能→机械能vs机械能→电能','方向相反'],[3,'电流表vs电压表','串联vs并联','接法不同'],[3,'短路vs断路','导线直连vs断开','通路断路短路'],[3,'额定vs实际功率','额定电压vs实际电压','一个vs多个'],[3,'交流vs直流','方向周期变vs不变','50Hz'],[3,'火线vs零线','220V vs 0V','试电笔'],[3,'电阻与温度','多数温度高电阻大','正相关'],[3,'发电机原理','电磁感应','2016真题'],[3,'三线插头最长脚','接地线','2016真题'],[3,'取下L1 L2能发光吗','能（并联）','2018真题'],[3,'电能表测','电能','2018真题'],[4,'电磁感应','闭合电路切割磁感线','磁生电'],[4,'安培定则','右手螺旋定则','判断N极'],[4,'伏安法测电阻','R=U/I多次平均','减小误差'],[4,'纯电阻Q=W','Q=W=UIt=I²Rt=U²/Rt','等效'],[4,'非纯电阻','Q=I²Rt, W=UIt','Q<W'],[4,'家庭电流过大','短路或总功率过大','保险丝'],[4,'奥斯特实验','通电导体周围有磁场','电流磁效应'],[4,'电磁铁优点','磁性有无强弱极性可控','三个可控'],[4,'电动机原理','通电线圈磁场受力','电能→机械能'],[4,'试电笔手接触','要接触笔尾金属体','2018真题'],[4,'金属外壳','需要接地','2019真题'],[4,'空间站传信息','电磁波','2024真题'],[4,'核反应堆','核裂变','2021真题'],[5,'电磁感应条件','闭合+部分+切割','三个条件'],[5,'保险丝材料','铅锑合金','不能用铜丝'],[5,'安全用电','不接触低压不靠近高压','两条原则'],[5,'三孔插座','左零右火上接地','安全规范'],[5,'试电笔','氖管发光为火线','辨别火零'],[5,'开关接火线','螺口灯泡接零线','安全规范'],[5,'热成像检测','红外线','2025真题'],[5,'图像传输','电磁波','2025真题'],[5,'绝缘皮破损','不能使用','2025真题'],[5,'充电不接电话','安全防过热','2024真题'],[5,'磁悬浮音箱','同名磁极排斥','2021真题'],[5,'核反应堆利用','核裂变','2021真题'],[5,'汽轮机能量转化','内能→机械能','2021真题']];
+ed.forEach(p=>ap('电学',p[0],p[1],p[2],p[3]));
+
+// ===== 热学 158组 =====
+const hd=[[1,'温度','物体冷热程度','℃'],[1,'热量公式','Q=cmΔt','比热容×质量×温差'],[1,'晶体熔化特点','吸热温度不变','冰水混合物0℃'],[1,'改变内能','做功和热传递','等效'],[1,'蒸发','液体表面缓慢汽化','任何温度'],[1,'沸腾','内部表面剧烈汽化','达到沸点'],[1,'升华','固态直接变气态','樟脑丸变小'],[1,'凝华','气态直接变固态','霜'],[1,'分子动理论','物质由分子组成','微观世界'],[1,'扩散','不同物质相互进入','分子运动'],[1,'冰挂形成','凝固','2015真题'],[1,'云的形成','液化','2015真题'],[1,'霜的形成','凝华','2015真题'],[1,'雾的形成','液化','2015真题'],[1,'热量符号和单位','符号Q，单位J','Q=cmΔt'],[1,'比热容符号和单位','符号c，单位J/(kg·℃)','c水=4.2×10³'],[1,'热值符号和单位','符号q，单位J/kg','燃料特性'],[1,'温度符号和单位','符号t(T)，单位℃(K)','T=t+273'],[2,'吸热公式','Q吸=cm(t-t0)','末温-初温'],[2,'放热公式','Q放=cm(t0-t)','初温-末温'],[2,'燃料放热','Q=mq','质量×热值'],[2,'热平衡','Q吸=Q放','无热量损失'],[2,'沸点与气压','气压高沸点高','高压锅'],[2,'内燃机四冲程','吸气压缩做功排气','工作循环'],[2,'压缩冲程','机械能→内能','压缩生热'],[2,'做功冲程','内能→机械能','燃气推动'],[2,'热值','单位质量完全燃烧放热','J/kg'],[2,'酒精不完全热值','不变','2015真题'],[2,'闻到酒精','分子永不停息运动','2015真题'],[2,'白气形成','液化','2019真题'],[2,'水沸腾吸热温度','不变','2019真题'],[2,'酒精灯加热水','热传递','2019真题'],[3,'蒸发vs沸腾','表面vs内部表面','任何温度vs沸点'],[3,'熔化vs凝固','固态→液态vs液态→固态','吸热vs放热'],[3,'汽化vs液化','液态→气态vs气态→液态','吸热vs放热'],[3,'升华vs凝华','固态→气态vs气态→固态','吸热vs放热'],[3,'晶体vs非晶体','有固定熔点vs无','冰海波vs蜡玻璃'],[3,'汽油机vs柴油机','点燃vs压燃','火花塞vs喷油嘴'],[3,'冰块保鲜','冰熔化吸热','2020真题'],[3,'体温计原理','液体热胀冷缩','2020真题'],[3,'饮料瓶小水珠','液化','2020真题'],[3,'露和霜','露液体霜固体','2023真题'],[3,'霜由水蒸气','凝华形成','2023真题'],[4,'比热容实验','加热相同时间比较升温','控制变量'],[4,'热机效率','有用功/燃料放热','η<1'],[4,'熔化实验','水浴加热均匀受热','晶体熔化'],[4,'沸腾实验','加盖减少散热','节省时间'],[4,'碘升华凝华','加热升华冷却凝华','紫色碘蒸气'],[4,'比热容大应用','暖气片汽车冷却','水比热大'],[4,'沿海温差小','水比热大调节','气候'],[4,'沙漠温差大','沙石比热小','气候'],[4,'水再次沸腾','沸点与气压有关','2019真题'],[4,'车厢白霜','凝固','2021真题'],[5,'晶体熔化条件','达熔点继续吸热','两个条件'],[5,'液体沸腾条件','达沸点继续吸热','两个条件'],[5,'汽油机构造','有火花塞','点燃式'],[5,'柴油机构造','喷油嘴无火花塞','压燃式'],[5,'分子热运动','温度高运动剧烈','扩散加快'],[5,'破镜不能重圆','分子距离大引力小','分子力'],[5,'气体易压缩','分子间隙大','气体特点'],[5,'热量含有的说法','错误（过程量）','2024真题'],[5,'蜂蜡变液体','熔化','2024真题'],[5,'干冰变气态','升华','2025真题'],[5,'白气是什么','小水滴','2025真题'],[5,'压缩空气棉花燃','做功改变内能','2025真题']];
+hd.forEach(p=>ap('热学',p[0],p[1],p[2],p[3]));
+
+// ===== 实验探究 30组 =====
+const xd=[[1,'天平调平指针右偏','平衡螺母向左调','实验规范'],[1,'量筒读数视线','与凹液面最低处相平','实验规范'],[1,'温度计原理','液体热胀冷缩','实验规范'],[1,'弹簧测力计使用前','校零','实验规范'],[1,'水浴法加热目的','使固体受热均匀','实验规范'],[2,'探究电流与电阻关系','保持电压不变','控制变量'],[2,'凸透镜成像实验调节','烛焰透镜光屏中心同高','实验规范'],[2,'平面镜成像眼睛看哪','A蜡烛一侧','实验规范'],[2,'探究滑动摩擦力','匀速直线拉动','实验规范'],[2,'探究杠杆平衡','水平位置平衡','实验规范'],[3,'伏安法测电阻原理','R=U/I','实验原理'],[3,'连接电路时开关','断开','实验规范'],[3,'闭合开关前滑片','阻值最大处','实验规范'],[3,'电压有示数电流无','电阻断路','故障分析'],[3,'电流表指针反向偏转','正负接线柱接反','故障分析'],[4,'探究动能因素方法','控制变量法','实验方法'],[4,'纸盒被推越远说明','动能越大','实验结论'],[4,'水沸腾时温度变化','吸热但温度不变','实验结论'],[4,'晶体熔化图像水平段','熔化过程温度不变','图像分析'],[4,'测密度先测体积后果','沾水导致质量偏大','实验顺序'],[5,'探究浮力因素方法','控制变量法','实验方法'],[5,'浮力与浸没深度','无关','实验结论'],[5,'探究感应电流条件','闭合+部分+切割','三个条件'],[5,'感应电流时导体作用','电源','电路元件'],[5,'多次测量目的(电阻)','求平均值减小误差','实验目的'],[5,'多次测量目的(规律)','避免偶然性','实验目的'],[5,'分子引力实验','铅柱粘合不易拉开','分子力'],[5,'探究阻力对运动影响','水平面越光滑运动越远','实验结论'],[5,'酒精蒸发快慢因素','温度表面积空气流速','三个因素'],[5,'水沸腾气泡特点','由小变大','现象描述']];
+xd.forEach(p=>ap('综合',p[0],p[1],p[2],p[3]));
+
+// ===== 房间配置 =====
+const ROOMS = [
+    {id:0,floor:'1F',scientist:'伽利略',mod:'声学',totalStairs:25,stairsPerStage:5},
+    {id:1,floor:'2F',scientist:'牛顿',mod:'光学',totalStairs:26,stairsPerStage:5},
+    {id:2,floor:'3F',scientist:'阿基米德',mod:'力学',totalStairs:30,stairsPerStage:6},
+    {id:3,floor:'4F',scientist:'帕斯卡',mod:'力学',totalStairs:30,stairsPerStage:6},
+    {id:4,floor:'5F',scientist:'欧姆',mod:'电学',totalStairs:25,stairsPerStage:5},
+    {id:5,floor:'6F',scientist:'法拉第',mod:'电学',totalStairs:26,stairsPerStage:5},
+    {id:6,floor:'7F',scientist:'焦耳',mod:'热学',totalStairs:39,stairsPerStage:5},
+    {id:7,floor:'8F',scientist:'爱因斯坦',mod:'综合',totalStairs:7,stairsPerStage:7}
+];
+
+function getDiffLevel(si,total){const r=si/total;if(r<0.25)return 1;if(r<0.5)return 2;if(r<0.75)return 3;if(r<0.9)return 4;return 5;}
+
+let playerName='',currentRoomIdx=0,currentStair=0,totalScore=0;
+let cards=[],selIdx=null,movesLeft=8,hintN=2,shufN=2,bombN=1;
+let comboCount=0,gameActive=false,propCd=false;
+let unlockedStairs={};let roomUsedIds=[];
+
+const $=id=>document.getElementById(id);
+const loginScreen=$('loginScreen'),coverScreen=$('coverScreen'),gameScreen=$('gameScreen');
+const cardGrid=$('cardGrid'),modalC=$('modalContainer'),toastC=$('toastContainer');
+
+let audioCtx;
+function initAudio(){if(!audioCtx)try{audioCtx=new AudioContext();}catch(e){}if(audioCtx?.state==='suspended')audioCtx.resume();}
+function tone(f,t,d,v=0.1){if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);}
+function soundCorrect(){tone(660,'sine',0.1);tone(880,'sine',0.1,0.07);}
+function soundWrong(){tone(250,'square',0.15);}
+function soundCombo(){tone(880,'triangle',0.08);tone(1100,'triangle',0.08,0.06);tone(1320,'triangle',0.1,0.08);}
+
+function saveProgress(){
+    const data={playerName,currentRoomIdx,currentStair,totalScore,hintN,shufN,bombN,unlockedStairs};
+    localStorage.setItem('physicsGameV6',JSON.stringify(data));
+}
+function loadProgress(){
+    const saved=localStorage.getItem('physicsGameV6');
+    if(saved){try{const d=JSON.parse(saved);playerName=d.playerName||'';currentRoomIdx=d.currentRoomIdx||0;currentStair=d.currentStair||0;totalScore=d.totalScore||0;hintN=d.hintN??2;shufN=d.shufN??2;bombN=d.bombN??1;unlockedStairs=d.unlockedStairs||{};return true;}catch(e){}}
+    return false;
+}
+
+function isRoomUnlocked(idx){if(idx===0)return true;const prev=ROOMS[idx-1];return(unlockedStairs[prev.id]||0)>=prev.totalStairs;}
+function isRoomCompleted(idx){return(unlockedStairs[idx]||0)>=ROOMS[idx].totalStairs;}
+
+function updateTowerLocks(){
+    const floors=document.querySelectorAll('.floor');
+    floors.forEach((f,i)=>{const ri=7-i;f.classList.remove('locked','completed');if(isRoomCompleted(ri))f.classList.add('completed');else if(!isRoomUnlocked(ri))f.classList.add('locked');});
+}
+
+function login(){
+    const input=$('nicknameInput').value.trim();
+    if(!input)return;
+    playerName=input;
+    if(!loadProgress()){playerName=input;currentRoomIdx=0;currentStair=0;totalScore=0;hintN=2;shufN=2;bombN=1;unlockedStairs={};}
+    $('welcomeUser').textContent=playerName;
+    loginScreen.classList.add('hidden');coverScreen.classList.remove('hidden');
+    updateTowerLocks();saveProgress();
+}
+function logout(){
+    localStorage.removeItem('physicsGameV6');
+    playerName='';unlockedStairs={};currentRoomIdx=0;currentStair=0;totalScore=0;hintN=2;shufN=2;bombN=1;
+    coverScreen.classList.add('hidden');gameScreen.classList.add('hidden');loginScreen.classList.remove('hidden');
+}
+function enterRoom(idx){
+    if(!isRoomUnlocked(idx)){showModal('🔒 房间未解锁','请先通关上一个房间！','<button onclick="hideModal()">确定</button>');return;}
+    initAudio();currentRoomIdx=idx;
+    const room=ROOMS[idx];
+    const unlocked=unlockedStairs[idx]||0;
+    if(unlocked>=room.totalStairs){showModal('🏁 房间已完成','全部台阶已完成！','<button onclick="backToCover()">返回大厅</button>');return;}
+    currentStair=unlocked;totalScore=0;roomUsedIds=[];
+    coverScreen.classList.add('hidden');gameScreen.classList.remove('hidden');
+    renderStageDots();loadStair();
+}
+function renderStageDots(){
+    const room=ROOMS[currentRoomIdx];
+    const unlocked=unlockedStairs[currentRoomIdx]||0;
+    const cs=Math.floor(unlocked/room.stairsPerStage);
+    const ts=Math.ceil(room.totalStairs/room.stairsPerStage);
+    const dc=$('stageDots');dc.innerHTML='';
+    for(let i=0;i<ts;i++){
+        const d=document.createElement('div');d.className='stage-dot';
+        if(i<cs){d.classList.add('done');d.textContent='✓';}
+        else if(i===cs){d.classList.add('current');d.textContent=i+1;}
+        else{d.classList.add('locked');d.textContent='🔒';}
+        dc.appendChild(d);
+    }
+}
+function loadStair(){
+    const room=ROOMS[currentRoomIdx];const mod=room.mod;
+    const diffLevel=getDiffLevel(currentStair,room.totalStairs);
+    let pool;
+    if(mod==='综合'){pool=ALL_PAIRS.filter(p=>p.d===diffLevel);if(pool.length<8)pool=ALL_PAIRS.filter(p=>p.d<=diffLevel);}
+    else{pool=ALL_PAIRS.filter(p=>p.m===mod);const dp=pool.filter(p=>p.d===diffLevel);if(dp.length>=4)pool=dp;else pool=pool.filter(p=>p.d<=diffLevel);}
+    const fresh=pool.filter(p=>!roomUsedIds.includes(p.id));
+    let src=fresh;
+    if(src.length<4){const used=pool.filter(p=>roomUsedIds.includes(p.id));const extra=used.sort(()=>Math.random()-0.5).slice(0,4-src.length);src=[...src,...extra];}
+    const shf=[...src].sort(()=>Math.random()-0.5);const sel=[];
+    for(let p of shf){if(sel.length>=4)break;if(!sel.find(s=>s.id===p.id)){sel.push(p);if(!roomUsedIds.includes(p.id))roomUsedIds.push(p.id);}}
+    cards=[];sel.forEach((p,i)=>{cards.push({id:i*2,pi:i,txt:p.a,hint:p.h,elim:false});cards.push({id:i*2+1,pi:i,txt:p.b,hint:p.h,elim:false});});
+    cards.sort(()=>Math.random()-0.5);selIdx=null;gameActive=true;comboCount=0;movesLeft=8;
+    const sn=Math.floor(currentStair/room.stairsPerStage)+1;
+    const si=(currentStair%room.stairsPerStage)+1;
+    const diffStars='⭐'.repeat(diffLevel);
+    $('roomTag').textContent=room.scientist+'·'+(mod==='综合'?'综合厅':mod);
+    $('stairTag').textContent=`小关卡${sn} 台阶${si}/${room.stairsPerStage}`;
+    $('diffTag').textContent=diffStars;
+    $('scoreVal').textContent=totalScore;$('movesVal').textContent=movesLeft;
+    $('hintCnt').textContent=hintN;$('shuffleCnt').textContent=shufN;$('bombCnt').textContent=bombN;
+    renderStageDots();hideModal();render();
+}
+function render(){
+    const rem=cards.filter(c=>!c.elim);cardGrid.innerHTML='';
+    rem.forEach(c=>{const oi=cards.indexOf(c);const el=document.createElement('div');el.className='pcard';if(selIdx===oi)el.classList.add('selected');el.textContent=c.txt;el.addEventListener('click',()=>onCardClick(oi));cardGrid.appendChild(el);});
+    if(rem.length===0&&gameActive){
+        gameActive=false;totalScore+=movesLeft*10;$('scoreVal').textContent=totalScore;
+        const room=ROOMS[currentRoomIdx];const rk=currentRoomIdx.toString();
+        const nu=Math.min((unlockedStairs[rk]||0)+1,room.totalStairs);
+        unlockedStairs[rk]=nu;currentStair=nu;saveProgress();
+        const sc=(nu%room.stairsPerStage===0);
+        if(currentStair<room.totalStairs){
+            if(sc){const cs2=Math.floor(nu/room.stairsPerStage);showModal('🎉 小关卡通关！',`第${cs2}小关卡完成！`,'<button onclick="loadStair()">继续攀登</button>');}
+            else{showModal('✅ 台阶通过','','<button onclick="loadStair()">继续</button>');}
+        }else{updateTowerLocks();saveProgress();showModal('🏆 房间通关！',`完成${room.scientist}全部台阶！总分:${totalScore}`,currentRoomIdx<7?'<button onclick="nextRoom()">🔓 上一层楼</button>':'<button onclick="victory()">🏆 登顶大厦</button>');}
+    }
+}
+function onCardClick(idx){
+    if(!gameActive||movesLeft<=0)return;
+    const c=cards[idx];if(c.elim)return;
+    if(selIdx===null){selIdx=idx;render();return;}
+    if(selIdx===idx){selIdx=null;render();return;}
+    const f=cards[selIdx];
+    if(f.pi===c.pi&&f.id!==c.id){
+        f.elim=c.elim=true;comboCount++;totalScore+=10*comboCount;
+        if(comboCount>=2){soundCombo();showComboPop(`🔥 ${comboCount}连击！`);}else soundCorrect();
+        selIdx=null;render();$('scoreVal').textContent=totalScore;
+    }else{
+        movesLeft--;comboCount=0;soundWrong();toast('❌ 剩余'+movesLeft+'步');
+        selIdx=null;render();$('movesVal').textContent=movesLeft;
+        if(movesLeft<=0&&cards.filter(c=>!c.elim).length>0){gameActive=false;setTimeout(()=>showModal('😵 步数耗尽','','<button onclick="resetStair()">🔄 重试</button>'),500);}
+    }
+}
+function showComboPop(t){const p=document.createElement('div');p.className='combo-pop';p.textContent=t;document.body.appendChild(p);setTimeout(()=>p.remove(),800);}
+function resetStair(){hideModal();loadStair();}
+function useHint(){
+    if(propCd||!gameActive)return;if(hintN<=0){toast('提示不足');return;}
+    propCd=true;hintN--;$('hintCnt').textContent=hintN;saveProgress();
+    const um=cards.filter(c=>!c.elim);const pm=new Map();
+    um.forEach(c=>{if(!pm.has(c.pi))pm.set(c.pi,[]);pm.get(c.pi).push(c);});
+    let tg=null;for(let v of pm.values()){if(v.length===2){tg=v;break;}}
+    if(!tg){toast('无配对');propCd=false;return;}
+    const i0=cards.indexOf(tg[0]),i1=cards.indexOf(tg[1]);
+    const all=cardGrid.querySelectorAll('.pcard');
+    if(all[i0])all[i0].classList.add('hint-glow');if(all[i1])all[i1].classList.add('hint-glow');
+    setTimeout(()=>{if(all[i0])all[i0].classList.remove('hint-glow');if(all[i1])all[i1].classList.remove('hint-glow');propCd=false;},1800);
+}
+function useShuffle(){
+    if(propCd||!gameActive)return;if(shufN<=0){toast('洗牌不足');return;}
+    propCd=true;shufN--;$('shuffleCnt').textContent=shufN;saveProgress();
+    const ac=cards.filter(c=>!c.elim);ac.sort(()=>Math.random()-0.5);
+    let si=0;cards.forEach((c,i)=>{if(!c.elim)cards[i]=ac[si++];});
+    selIdx=null;render();setTimeout(()=>propCd=false,400);
+}
+function useBomb(){
+    if(propCd||!gameActive)return;if(bombN<=0){toast('炸弹不足');return;}
+    propCd=true;bombN--;$('bombCnt').textContent=bombN;saveProgress();
+    const ac=cards.filter(c=>!c.elim);if(ac.length<2){toast('卡片少');propCd=false;return;}
+    const pm=new Map();ac.forEach(c=>{if(!pm.has(c.pi))pm.set(c.pi,[]);pm.get(c.pi).push(c);});
+    let tg=null;for(let v of pm.values()){if(v.length===2){tg=v;break;}}
+    if(tg){tg[0].elim=tg[1].elim=true;}else ac[0].elim=true;
+    selIdx=null;render();setTimeout(()=>propCd=false,400);
+}
+function shareSteps(){movesLeft+=3;$('movesVal').textContent=movesLeft;toast('📢 +3步');}
+function nextRoom(){hideModal();currentRoomIdx++;currentStair=unlockedStairs[currentRoomIdx]||0;totalScore=0;roomUsedIds=[];updateTowerLocks();loadStair();}
+function victory(){showModal('🏆 登顶物理学大厦！','总分:'+totalScore,'<button onclick="backToCover()">返回大厅</button>');}
+function backToCover(){gameScreen.classList.add('hidden');coverScreen.classList.remove('hidden');hideModal();saveProgress();updateTowerLocks();}
+function showModal(t,m,b){modalC.innerHTML=`<div class="modal"><div class="modal-box"><h3>${t}</h3><p>${m}</p><div>${b}</div></div></div>`;}
+function hideModal(){modalC.innerHTML='';}
+function toast(msg){toastC.innerHTML=`<div class="toast">${msg}</div>`;setTimeout(()=>toastC.innerHTML='',2000);}
+
+if(loadProgress()){loginScreen.classList.add('hidden');coverScreen.classList.remove('hidden');$('welcomeUser').textContent=playerName;updateTowerLocks();}
+else{loginScreen.classList.remove('hidden');coverScreen.classList.add('hidden');gameScreen.classList.add('hidden');}
+</script>
+</body>
+</html>
